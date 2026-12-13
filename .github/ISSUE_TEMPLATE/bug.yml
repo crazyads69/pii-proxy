@@ -1,0 +1,18 @@
+name: Bug
+description: Install, upgrade, service, Claude Code integration or sidecar problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Run `pii-proxy doctor` and paste its output. It contains paths and versions only."
+  - type: textarea
+    id: doctor
+    attributes: { label: pii-proxy doctor, render: text }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes: { label: Relevant log lines, description: "`pii-proxy service logs` — logs never contain request content.", render: text }

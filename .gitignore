@@ -1,0 +1,8 @@
+node_modules/
+dist/
+pii-proxy.config.json
+*.key
+coverage/
+.DS_Store
+__pycache__/
+*.bak-pii-proxy-*

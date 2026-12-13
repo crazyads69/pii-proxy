@@ -1,0 +1,45 @@
+{
+  "name": "pii-proxy",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "Local PII-redacting proxy between Claude Code and the Anthropic API (Bun)",
+  "bin": {
+    "pii-proxy": "src/cli.ts"
+  },
+  "scripts": {
+    "start": "bun run src/cli.ts serve",
+    "scan": "bun run src/cli.ts scan",
+    "test": "bun test test/unit",
+    "test:deep": "STRESS_RUNS=20000 bun test test/unit",
+    "coverage": "bun test test/unit --coverage",
+    "e2e": "bun run test/e2e/run-e2e.ts",
+    "bench": "bun run bench/bench.ts",
+    "build": "./scripts/build.sh",
+    "build:all": "./scripts/build.sh all",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "e2e:headroom": "bun run test/e2e/headroom-matrix.ts",
+    "e2e:media": "bun run test/e2e/media-e2e.ts",
+    "e2e:media-robustness": "bun run test/e2e/media-robustness.ts",
+    "eval:ner": "bun run test/e2e/ner-eval.ts",
+    "e2e:install": "bun run test/e2e/install-e2e.ts",
+    "e2e:sidecar": "bun run test/e2e/sidecar-e2e.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/bun": "latest",
+    "fast-check": "^4.11.0",
+    "typescript": "^5.6.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crazyads69/pii-proxy.git"
+  },
+  "homepage": "https://github.com/crazyads69/pii-proxy/wiki",
+  "bugs": {
+    "url": "https://github.com/crazyads69/pii-proxy/issues"
+  }
+}

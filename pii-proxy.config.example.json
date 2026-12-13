@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/crazyads69/pii-proxy/main/schema/pii-proxy.schema.json",
+  "host": "127.0.0.1",
+  "port": 8788,
+  "upstream": "https://api.anthropic.com",
+  "caFile": "/Library/Application Support/Cloudflare/installed_cert.pem",
+  "maxBodyMB": 256,
+
+  "detectors": {
+    "card": true,
+    "cccd": true,
+    "phone": true,
+    "email": true,
+    "name": true,
+    "keys": true,
+    "context": true,
+    "labels": true,
+    "vehicleAndInsurance": true,
+    "location": true,
+    "secrets": true,
+    "network": false,
+    "basicAttributes": false,
+    "financial": false
+  },
+
+  "actions": {
+    "CARD": "token",
+    "SECRET": "token"
+  },
+
+  "restore": { "text": true, "toolInput": true },
+  "sticky": true,
+  "stickyMinLength": 6,
+  "guard": "warn",
+  "media": "redact",
+  "ocr": { "timeoutMs": 120000, "annotate": true },
+
+  "allowlist": {
+    "values": ["Nguyễn Văn Test"],
+    "emailDomains": ["test.example.vn"]
+  },
+
+  "extraKeys": {
+    "ACCOUNT": ["casaNo", "loanAccountNo"],
+    "ID": ["ekycDocumentNo"]
+  },
+
+  "customPatterns": [
+    { "type": "LOAN", "pattern": "\\bLN\\d{10}\\b" },
+    { "type": "STAFF", "pattern": "\\bEMP-\\d{6}\\b" }
+  ],
+
+  "ner": {
+    "enabled": true,
+    "threshold": 0.6,
+    "timeoutMs": 4000,
+    "scopes": ["user", "tool_result"],
+    "onError": "skip"
+  },
+
+  "sidecar": { "autostart": true, "port": 8790 },
+
+  "log": "info",
+  "logFormat": "text"
+}

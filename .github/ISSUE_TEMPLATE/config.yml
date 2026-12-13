@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security issue or real-data leak
+    url: https://github.com/crazyads69/pii-proxy/security/advisories/new
+    about: Report privately.
+  - name: Questions and ideas
+    url: https://github.com/crazyads69/pii-proxy/discussions
+    about: Ask and discuss.

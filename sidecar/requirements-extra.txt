@@ -1,0 +1,3 @@
+# Optional engines: OCR_ENGINE=rapidocr (PP-OCRv6 small, bundled ONNX models)
+rapidocr>=3.10,<4
+onnxruntime>=1.18

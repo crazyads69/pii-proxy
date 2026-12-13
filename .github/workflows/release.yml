@@ -1,0 +1,84 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: "1.4.4"
+
+jobs:
+  build-linux-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - name: Tag matches package.json
+        run: test "v$(jq -r .version package.json)" = "${GITHUB_REF_NAME}"
+      - run: bun test test/unit
+      - run: ./scripts/build.sh linux-x64 linux-arm64 linux-x64-musl linux-arm64-musl windows-x64
+      - run: dist/pii-proxy-linux-x64 version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-linux-windows
+          path: dist/pii-proxy-*
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: ./scripts/build.sh darwin-arm64 darwin-x64
+      - name: Ad-hoc sign (Apple silicon only runs signed code)
+        run: |
+          for f in dist/pii-proxy-darwin-*; do
+            codesign --force --sign - --entitlements scripts/entitlements.plist "$f"
+            codesign --verify --verbose "$f"
+          done
+      - run: dist/pii-proxy-darwin-arm64 version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-macos
+          path: dist/pii-proxy-darwin-*
+
+  publish:
+    needs: [build-linux-windows, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the attestation (Sigstore)
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum pii-proxy-* > SHA256SUMS && cat SHA256SUMS
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/pii-proxy-*
+      - name: Homebrew formula
+        run: ./scripts/homebrew-formula.sh "${GITHUB_REF_NAME#v}" dist/SHA256SUMS > dist/pii-proxy.rb
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {p=1; next} /^## \[/ {p=0} p' CHANGELOG.md > notes.md
+          test -s notes.md || echo "See CHANGELOG.md" > notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "pii-proxy $GITHUB_REF_NAME" --notes-file notes.md \
+            ${{ contains(github.ref_name, '-') && '--prerelease' || '' }} \
+            dist/pii-proxy-* dist/SHA256SUMS dist/pii-proxy.rb install.sh install.ps1 schema/pii-proxy.schema.json

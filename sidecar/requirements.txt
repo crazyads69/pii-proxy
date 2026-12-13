@@ -1,0 +1,11 @@
+# pii-proxy sidecar (OCR/PDF redaction + Vietnamese NER). `pii-proxy sidecar setup` installs
+# these into ~/.pii-proxy/venv. Every model ships inside these wheels or the OS package.
+#
+# System OCR engine (Vietnamese + English language data), installed separately:
+#   macOS:  brew install tesseract tesseract-lang
+#   Ubuntu: sudo apt install tesseract-ocr tesseract-ocr-vie
+#
+# Tested with pillow 13.0, pymupdf 2.2, underthesea 9.5 on Python 3.10-3.13.
+pillow>=10.1,<14
+pymupdf>=1.24,<3
+underthesea>=6.8,<10

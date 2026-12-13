@@ -1,0 +1,350 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/crazyads69/pii-proxy/main/schema/pii-proxy.schema.json",
+  "title": "pii-proxy configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string",
+      "default": "127.0.0.1",
+      "description": "Listen address. Keep loopback: responses are restored to real values."
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "default": 8788
+    },
+    "upstream": {
+      "type": "string",
+      "format": "uri",
+      "default": "https://api.anthropic.com",
+      "description": "Where redacted requests go (Anthropic, or headroom in front of it)."
+    },
+    "caFile": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Extra trusted root CA (PEM), e.g. Cloudflare WARP's installed_cert.pem for TLS inspection."
+    },
+    "keyFile": {
+      "type": "string",
+      "description": "HMAC key for tokens. Default ~/.pii-proxy/hmac.key."
+    },
+    "detectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "type": "boolean",
+          "description": "Payment cards (Luhn + issuer, NAPAS 9704)"
+        },
+        "cccd": {
+          "type": "boolean",
+          "description": "CCCD (12 digits, valid province code)"
+        },
+        "phone": {
+          "type": "boolean",
+          "description": "Vietnamese phone numbers (+84/0, mobile + landline)"
+        },
+        "email": {
+          "type": "boolean",
+          "description": "E-mail addresses"
+        },
+        "name": {
+          "type": "boolean",
+          "description": "Vietnamese names (surname list + Title Case words)"
+        },
+        "keys": {
+          "type": "boolean",
+          "description": "Values of PII-named JSON/YAML/kwargs keys (fullName, phone, ...)"
+        },
+        "context": {
+          "type": "boolean",
+          "description": "Numbers near a label word (CMND, STK, MST, BHXH, plate, DOB)"
+        },
+        "labels": {
+          "type": "boolean",
+          "description": "'Label: value' pairs and table columns (Họ tên, SĐT, Địa chỉ, ...)"
+        },
+        "vehicleAndInsurance": {
+          "type": "boolean",
+          "description": "License plates and BHYT numbers"
+        },
+        "location": {
+          "type": "boolean",
+          "description": "Coordinates inside Vietnam"
+        },
+        "secrets": {
+          "type": "boolean",
+          "description": "API keys, tokens, private keys, URL/header credentials, secret assignments"
+        },
+        "network": {
+          "type": "boolean",
+          "description": "IPv4 and MAC addresses (off by default)"
+        },
+        "basicAttributes": {
+          "type": "boolean",
+          "description": "Gender, nationality, marital status, relatives' names (off by default)"
+        },
+        "financial": {
+          "type": "boolean",
+          "description": "Income, balance, credit limit, debt fields (off by default)"
+        }
+      }
+    },
+    "restore": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "boolean",
+          "default": true,
+          "description": "Restore tokens in streamed/JSON text"
+        },
+        "toolInput": {
+          "type": "boolean",
+          "default": true,
+          "description": "Restore tokens in tool_use input (files the model writes get real values)"
+        }
+      }
+    },
+    "allowlist": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Exact values never redacted"
+        },
+        "emailDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "E-mail domains never redacted (e.g. example.com)"
+        }
+      }
+    },
+    "extraKeys": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "description": "Token label -> extra key names, e.g. {\"ACCOUNT\": [\"soTaiKhoan\"]}"
+    },
+    "customPatterns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "pattern"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Token label, e.g. EMPLOYEE_ID"
+          },
+          "pattern": {
+            "type": "string",
+            "description": "JavaScript regular expression (copy your DLP profile's regex)"
+          },
+          "flags": {
+            "type": "string"
+          },
+          "validate": {
+            "enum": [
+              "luhn"
+            ]
+          }
+        }
+      }
+    },
+    "sticky": {
+      "type": "boolean",
+      "default": true,
+      "description": "Values found only through context are replaced everywhere they appear later"
+    },
+    "stickyMinLength": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 6
+    },
+    "guard": {
+      "enum": [
+        "off",
+        "warn",
+        "block"
+      ],
+      "default": "warn",
+      "description": "Scan of content forwarded unchanged (tool definitions, unknown blocks)"
+    },
+    "media": {
+      "enum": [
+        "pass",
+        "warn",
+        "block",
+        "redact"
+      ],
+      "default": "warn",
+      "description": "Images/PDFs: redact needs the sidecar (OCR)"
+    },
+    "ocr": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "default": 120000
+        },
+        "cacheBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 268435456
+        },
+        "annotate": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add a text block listing the tokens painted on each image"
+        }
+      }
+    },
+    "cacheEntries": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 20000
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "token",
+          "mask",
+          "block"
+        ]
+      },
+      "description": "Per token label: token (reversible, default), mask (irreversible), block (refuse the request)"
+    },
+    "ner": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "default": 4000
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.6
+        },
+        "minChars": {
+          "type": "integer",
+          "default": 3
+        },
+        "maxChars": {
+          "type": "integer",
+          "default": 200000
+        },
+        "labelMap": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "system",
+              "user",
+              "assistant",
+              "tool_result"
+            ]
+          },
+          "default": [
+            "user",
+            "tool_result"
+          ]
+        },
+        "onError": {
+          "enum": [
+            "skip",
+            "block"
+          ],
+          "default": "skip"
+        }
+      }
+    },
+    "sidecar": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "autostart": {
+          "type": "boolean",
+          "description": "Default: true when media=redact or NER is on and `pii-proxy sidecar setup` was run"
+        },
+        "python": {
+          "type": "string"
+        },
+        "script": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 8790
+        }
+      }
+    },
+    "log": {
+      "enum": [
+        "quiet",
+        "info",
+        "debug"
+      ],
+      "default": "info"
+    },
+    "logFormat": {
+      "enum": [
+        "text",
+        "json"
+      ],
+      "default": "text"
+    },
+    "maxBodyMB": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2048,
+      "default": 256
+    }
+  }
+}

@@ -1,0 +1,1 @@
+pii-proxy · MIT License · [Repository](https://github.com/crazyads69/pii-proxy) · [Issues](https://github.com/crazyads69/pii-proxy/issues) · [Security reports](https://github.com/crazyads69/pii-proxy/security/advisories/new) · Never paste real personal data or secrets into issues.

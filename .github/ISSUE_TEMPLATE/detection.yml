@@ -1,0 +1,27 @@
+name: Detection problem (missed or wrongly redacted value)
+description: Something was sent upstream unredacted, or ordinary text was redacted.
+labels: [detection]
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not paste real personal data or secrets.** Replace every value with a synthetic one in the same format (same length, separators, prefixes). For a suspected leak of real data, use a private security report instead."
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Missed (false negative), Wrongly redacted (false positive)]
+    validations: { required: true }
+  - type: textarea
+    id: sample
+    attributes:
+      label: Synthetic sample
+      description: "Minimal text that reproduces it, e.g. the output of `pii-proxy scan -` with your sample."
+      render: text
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: pii-proxy version, placeholder: "pii-proxy version" }
+    validations: { required: true }
+  - type: textarea
+    id: context
+    attributes: { label: Where did it appear?, description: "Tool result, file read, image, PDF, prompt… and the DLP rule that fired, if known." }

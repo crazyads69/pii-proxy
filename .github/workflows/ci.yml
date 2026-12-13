@@ -1,0 +1,67 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # weekly deep stress run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUN_VERSION: "1.4.4"
+
+jobs:
+  test:
+    name: lint · types · unit (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun test test/unit
+        env:
+          STRESS_RUNS: ${{ github.event_name == 'schedule' && '20000' || '1000' }}
+      - run: ./scripts/build.sh && dist/pii-proxy version
+
+  e2e:
+    name: e2e (Claude Code, sidecar, install lifecycle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: System packages (Tesseract with Vietnamese)
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-vie
+      - name: Python packages (sidecar + DLP-style read-back)
+        run: pip install -r sidecar/requirements.txt -r sidecar/requirements-extra.txt "headroom-ai[proxy]"
+      - name: Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - run: bun install --frozen-lockfile
+      - run: ./scripts/build.sh linux-x64
+      - run: bun run e2e
+      - run: bun run e2e:media
+      - run: bun run test/e2e/install-e2e.ts
+        env:
+          PII_PROXY_SKIP_ATTESTATION: "1"
+      - run: bun run test/e2e/sidecar-e2e.ts
+      - run: bun run e2e:headroom
