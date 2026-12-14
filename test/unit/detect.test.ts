@@ -98,8 +98,8 @@ describe("key-aware values", () => {
     expect(await r(s)).toBe(s);
   });
   test("extraKeys", async () => {
-    const { redactor } = setup({ extraKeys: { ACCOUNT: ["casaNo"] } });
-    expect(labels(await redact(redactor, `casa_no: "12345678"`))).toEqual(["ACCOUNT"]);
+    const { redactor } = setup({ extraKeys: { ACCOUNT: ["walletNo"] } });
+    expect(labels(await redact(redactor, `wallet_no: "12345678"`))).toEqual(["ACCOUNT"]);
   });
 });
 

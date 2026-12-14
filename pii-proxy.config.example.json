@@ -41,12 +41,12 @@
   },
 
   "extraKeys": {
-    "ACCOUNT": ["casaNo", "loanAccountNo"],
-    "ID": ["ekycDocumentNo"]
+    "ACCOUNT": ["walletNo", "savingsAccountNo"],
+    "ID": ["idDocumentNo"]
   },
 
   "customPatterns": [
-    { "type": "LOAN", "pattern": "\\bLN\\d{10}\\b" },
+    { "type": "ORDER", "pattern": "\\bORD-\\d{8}\\b" },
     { "type": "STAFF", "pattern": "\\bEMP-\\d{6}\\b" }
   ],
 
