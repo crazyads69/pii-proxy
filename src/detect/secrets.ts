@@ -207,7 +207,8 @@ export function isPlausibleSecret(name: string, value: string, quoted = true): b
     if (/[([{]/.test(v) || /^0x[0-9a-f]+$/i.test(v)) return false;
     if (isWordy(v) && !/\d/.test(v)) return false;
   }
-  if (/^PII_[A-Z]{1,16}_[a-z]{8}$/.test(v) || v.startsWith("[REDACTED_")) return false;
+  // Already redacted. In serialized JSON the token is followed by an escape (`PII_SECRET_x\nNEXT=`).
+  if (/^PII_[A-Z]{1,16}_[a-z]{8}(?:$|\\)/.test(v) || v.startsWith("[REDACTED_")) return false;
   const passwordish = /passw|pwd|pass$|PASS$/.test(name) || /passw|pwd/.test(name.toLowerCase());
   if (passwordish) return v.length >= 6 && entropy(v) >= 2.0 && !/^[a-z]+$/.test(v);
   return v.length >= 16 && entropy(v) >= 3.5;

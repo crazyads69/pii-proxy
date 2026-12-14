@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ## [0.6.0] - 2026-12-13
+### Fixed
+- A token followed by a JSON escape (`PII_SECRET_…\nNEXT=`) is no longer re-detected as a secret when serialized bodies are scanned.
+
 ### Added
 - One-line installer (`install.sh`, `install.ps1`) with SHA-256 and build provenance (`gh attestation verify`) checks.
 - `pii-proxy setup` — config, token key, OCR/NER sidecar, background service and Claude Code settings in one idempotent command.

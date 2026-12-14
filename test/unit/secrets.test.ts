@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
+import { resolveConfig } from "../../src/config";
+import { detect } from "../../src/detect/detect";
 import { entropy, isPlausibleSecret, isSecretName } from "../../src/detect/secrets";
 import { restoreText } from "../../src/restore/restore";
 import { labels, redact, setup } from "../helpers";
@@ -323,5 +325,18 @@ describe("generic rule (third round)", () => {
     expect(await redact(redactor, 'ALERT_WEBHOOK_URL="https://hooks.acme-alerts.net/T0A1B2C3/Zq3Lm8Xk2Rt7Vn4Pw9Yb1Cd6"')).toMatch(
       /PII_SECRET_[a-z]{8}/,
     );
+  });
+});
+
+describe("redacted .env inside serialized JSON", () => {
+  const opts = resolveConfig({}, { PII_PROXY_HOME: "/nonexistent" }).detectors;
+  const unprotected = (t: string) => detect(t, opts).filter((s) => !s.protect);
+  test("a token followed by a JSON escape is not a new secret (re-scan of upstream bodies)", () => {
+    const json = JSON.stringify({ text: "GITHUB_TOKEN=PII_SECRET_wotckzhj\nGITLAB_TOKEN=PII_SECRET_lyouwnoh\nDB_URL=x" });
+    expect(unprotected(json)).toEqual([]);
+  });
+  test("a real secret in the same JSON shape is still caught", () => {
+    const json = JSON.stringify({ text: "GITHUB_TOKEN=Zq3Lm8Xk2Rt7Vn4Pw9Yb1Cd6Ef0Gh5\nNEXT=1" });
+    expect(unprotected(json).map((s) => s.type)).toEqual(["SECRET"]);
   });
 });
