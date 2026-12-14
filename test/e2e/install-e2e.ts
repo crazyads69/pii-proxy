@@ -120,6 +120,9 @@ const env = {
 };
 delete (env as Record<string, string | undefined>).PII_PROXY_HOME;
 delete (env as Record<string, string | undefined>).CLAUDE_CONFIG_DIR;
+// Each check sets attestation behaviour explicitly; never inherit it from the caller (CI).
+delete (env as Record<string, string | undefined>).PII_PROXY_SKIP_ATTESTATION;
+delete (env as Record<string, string | undefined>).PII_PROXY_REQUIRE_ATTESTATION;
 // async: the fake GitHub API and upstream live in this process, so the event loop must keep running
 async function run(cmd: string, args: string[], extra: Record<string, string> = {}) {
   const p = Bun.spawn([cmd, ...args], { env: { ...env, ...extra }, stdout: "pipe", stderr: "pipe", stdin: "ignore" });

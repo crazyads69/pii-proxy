@@ -61,7 +61,5 @@ jobs:
       - run: bun run e2e
       - run: bun run e2e:media
       - run: bun run test/e2e/install-e2e.ts
-        env:
-          PII_PROXY_SKIP_ATTESTATION: "1"
       - run: bun run test/e2e/sidecar-e2e.ts
       - run: bun run e2e:headroom
