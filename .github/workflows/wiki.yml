@@ -1,0 +1,48 @@
+name: wiki
+
+# Publishes docs/wiki/*.md to the GitHub wiki (the separate <repo>.wiki.git repository).
+# The wiki must be enabled and have at least one page, created once in the web UI.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/wiki/**"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: wiki
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # lets github.token push to the wiki repository
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Sync docs/wiki to the wiki
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if ! git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.wiki.git" "$RUNNER_TEMP/wiki"; then
+            echo "::error::Cannot clone ${REPO}.wiki.git. Enable Wikis in Settings → Features and create any first page in the web UI, then re-run this workflow."
+            exit 1
+          fi
+          rsync -a --delete --exclude .git docs/wiki/ "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Sync from ${REPO}@${GITHUB_SHA::7}"
+          git push
+          echo "Published $(ls *.md | wc -l) pages to https://github.com/${REPO}/wiki"

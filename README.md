@@ -57,7 +57,7 @@ The **[wiki](https://github.com/crazyads69/pii-proxy/wiki)** has the details:
 | Run | [Operations](https://github.com/crazyads69/pii-proxy/wiki/Operations) · [Headroom](https://github.com/crazyads69/pii-proxy/wiki/Headroom) · [Troubleshooting](https://github.com/crazyads69/pii-proxy/wiki/Troubleshooting) · [FAQ](https://github.com/crazyads69/pii-proxy/wiki/FAQ) |
 | Internals | [Security Model](https://github.com/crazyads69/pii-proxy/wiki/Security-Model) · [Architecture](https://github.com/crazyads69/pii-proxy/wiki/Architecture) · [Development](https://github.com/crazyads69/pii-proxy/wiki/Development) · [Release Process](https://github.com/crazyads69/pii-proxy/wiki/Release-Process) |
 
-The wiki sources live in [`docs/wiki/`](docs/wiki) and are synced on release.
+The wiki sources live in [`docs/wiki/`](docs/wiki) and are published by the `wiki` workflow on every change.
 
 ## Limits
 

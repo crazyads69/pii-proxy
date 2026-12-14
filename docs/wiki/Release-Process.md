@@ -16,7 +16,7 @@ Maintainers only.
    - renders `pii-proxy.rb` (Homebrew formula);
    - creates the GitHub release with notes taken from the changelog section; tags with `-` (e.g. `v0.7.0-rc.1`) become pre-releases.
 5. Homebrew tap: copy `pii-proxy.rb` from the release to `crazyads69/homebrew-tap/Formula/pii-proxy.rb` and push.
-6. Wiki: copy `docs/wiki/*.md` into the wiki repo (below).
+6. Wiki: nothing to do — `.github/workflows/wiki.yml` publishes `docs/wiki/` on every push to `main` that changes it.
 
 ## Verifying a release yourself
 
@@ -28,12 +28,8 @@ gh attestation verify pii-proxy-linux-x64 -R crazyads69/pii-proxy
 
 ## Publishing the wiki
 
-The wiki is a separate git repository. Enable it in **Settings → Features → Wikis** and create any first page in the web UI, then:
+The wiki is a separate git repository (`pii-proxy.wiki.git`). `.github/workflows/wiki.yml` mirrors `docs/wiki/` into it whenever a push to `main` changes `docs/wiki/**`, and on demand from the Actions tab (**wiki → Run workflow**). Pages edited in the web UI are overwritten by the next sync, so edit `docs/wiki/` instead.
 
-```bash
-git clone https://github.com/crazyads69/pii-proxy.wiki.git
-cp pii-proxy/docs/wiki/*.md pii-proxy.wiki/
-cd pii-proxy.wiki && git add -A && git commit -m "docs: sync wiki" && git push
-```
+One-time setup: enable **Settings → Features → Wikis** and create any first page in the web UI (the wiki repository does not exist until then).
 
 `Home.md` is the landing page, `_Sidebar.md` and `_Footer.md` appear on every page. Links between pages use the page name without `.md` (`[Operations](Operations)`).
