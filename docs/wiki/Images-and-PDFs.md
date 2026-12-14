@@ -61,5 +61,8 @@ Random screenshots — 3 fonts, 11–22 px, 5 light/dark themes, 1×/2×, PNG/JP
 - Handwriting, rotated or very small text (< ~10 px), low contrast, text over busy backgrounds.
 - A lower-case name, or a name whose diacritics *and* surname OCR lost, outside a labelled field or table column.
 - Photos of ID cards: text is covered, but the portrait is not.
+- Animated GIF/WebP: only the first frame is scanned, so the forwarded image is that frame alone (the animation is dropped).
+- PDF pages that have a text layer are read from it; images embedded in such pages (a screenshot pasted into a report) are not OCR'd. Only pages without text (scans) are rendered and OCR'd.
+- `media: "warn"` / `"block"` apply to inline (base64) images and PDFs only; `url` and `file_id` sources are not in the request body.
 
 When in doubt, keep `media: "block"` for work that involves real customer screenshots.

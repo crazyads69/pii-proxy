@@ -107,10 +107,17 @@ const upstream = Bun.serve({
   },
 });
 
+// A fake `gh` whose `attestation verify` exit code each check chooses (FAKE_GH_EXIT):
+// 0 verified, 1 not attested / failed, 4 not logged in. Real gh would depend on the
+// machine's login state and network access to Sigstore.
+const fakeBin = join(HOME, "fakebin");
+mkdirSync(fakeBin, { recursive: true });
+const code = "$" + "{FAKE_GH_EXIT:-1}"; // shell parameter expansion, not a JS template
+writeFileSync(join(fakeBin, "gh"), `#!/bin/sh\necho "fake gh exit ${code}" >&2\nexit "${code}"\n`, { mode: 0o755 });
 const env = {
   ...process.env,
   HOME,
-  PATH: `${join(HOME, ".local/bin")}:${process.env.PATH}`,
+  PATH: `${join(HOME, ".local/bin")}:${fakeBin}:${process.env.PATH}`,
   PII_PROXY_RELEASES_API: `http://127.0.0.1:${api.port}`,
   PII_PROXY_UPSTREAM: `http://127.0.0.1:${upstream.port}`,
   PII_PROXY_PORT: "18877",
@@ -124,8 +131,10 @@ delete (env as Record<string, string | undefined>).CLAUDE_CONFIG_DIR;
 delete (env as Record<string, string | undefined>).PII_PROXY_SKIP_ATTESTATION;
 delete (env as Record<string, string | undefined>).PII_PROXY_REQUIRE_ATTESTATION;
 // async: the fake GitHub API and upstream live in this process, so the event loop must keep running
-async function run(cmd: string, args: string[], extra: Record<string, string> = {}) {
-  const p = Bun.spawn([cmd, ...args], { env: { ...env, ...extra }, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+async function run(cmd: string, args: string[], extra: Record<string, string | undefined> = {}) {
+  // undefined in `extra` removes the variable
+  const merged = Object.fromEntries(Object.entries({ ...env, ...extra }).filter(([, v]) => v !== undefined)) as Record<string, string>;
+  const p = Bun.spawn([cmd, ...args], { env: merged, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
   const timer = setTimeout(() => p.kill("SIGKILL"), 180_000);
   const [stdout, stderr] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   await p.exited;
@@ -150,7 +159,21 @@ check(
   r.status !== 0 && /attestation/.test(out(r)),
   out(r).split("\n").at(-1),
 );
-r = await run("sh", [join(ROOT, "install.sh"), "--no-sidecar", "--no-service"], { PII_PROXY_SKIP_ATTESTATION: "1" });
+r = await run("sh", [join(ROOT, "install.sh")], { PII_PROXY_NO_SETUP: "1", FAKE_GH_EXIT: "4", PII_PROXY_REQUIRE_ATTESTATION: "1" });
+check(
+  "gh not logged in + PII_PROXY_REQUIRE_ATTESTATION=1: refused",
+  r.status !== 0 && /not logged in/.test(out(r)),
+  out(r).split("\n").at(-1),
+);
+r = await run("sh", [join(ROOT, "install.sh")], { PII_PROXY_NO_SETUP: "1", FAKE_GH_EXIT: "4" });
+check(
+  "gh not logged in: installs on the checksum alone and says so",
+  r.status === 0 && /not logged in/.test(out(r)) && existsSync(bin),
+  out(r).split("\n").at(-1),
+);
+rmSync(bin, { force: true });
+r = await run("sh", [join(ROOT, "install.sh"), "--no-sidecar", "--no-service"], { FAKE_GH_EXIT: "0" });
+check("gh verifies the attestation: reported", /attestation verified/.test(out(r)), out(r).split("\n")[1]);
 check("install.sh installs and runs setup", r.status === 0 && existsSync(bin), out(r).split("\n").slice(-3).join(" | "));
 check("installed version", (await run(bin, ["version"])).stdout.trim() === v1, v1);
 
@@ -204,6 +227,26 @@ if (spawnSync("which", ["claude"]).status === 0) {
     "`pii-proxy claude` runs Claude Code through the proxy; answer restored",
     /Hello Trần Thị Bảo Ngọc/.test(out(r)),
     out(r).slice(0, 80),
+  ); // A settings file that names another base URL beats the environment variable;
+  // `pii-proxy claude` must still route through the proxy (it passes --settings).
+  const settingsFile = join(HOME, ".claude/settings.json");
+  const saved = readFileSync(settingsFile, "utf8");
+  writeFileSync(settingsFile, JSON.stringify({ ...JSON.parse(saved), env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:9" } }));
+  const hostVars = Object.fromEntries(
+    Object.keys(process.env)
+      .filter((k) => k.startsWith("CLAUDE_CODE_"))
+      .map((k) => [k, undefined]),
+  );
+  r = await run(bin, ["claude", "--", "-p", "Chào, mình là Trần Thị Bảo Ngọc", "--output-format", "text", "--model", "claude-opus-5-5"], {
+    ...hostVars,
+    ANTHROPIC_API_KEY: "sk-ant-api03-test",
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+  });
+  writeFileSync(settingsFile, saved);
+  check(
+    "`pii-proxy claude` wins over a settings file pointing elsewhere",
+    r.status === 0 && out(r).includes("Trần Thị Bảo Ngọc"),
+    out(r).split("\n").at(-1),
   );
 }
 server.kill("SIGTERM");
@@ -221,6 +264,12 @@ check(
   "with gh present, an unattested release is refused",
   r.status !== 0 && /attestation/.test(out(r)) && (await run(bin, ["version"])).stdout.trim() === v1,
 );
+r = await run(bin, ["upgrade", "--require-attestation"], { FAKE_GH_EXIT: "4" });
+check(
+  "gh not logged in + --require-attestation: upgrade refused",
+  r.status !== 0 && /authenticated/.test(out(r)),
+  out(r).split("\n").at(-1),
+);
 tamper = true;
 r = await run(bin, ["upgrade", "--skip-attestation"]);
 check(
@@ -228,10 +277,10 @@ check(
   r.status !== 0 && /checksum mismatch/.test(out(r)) && (await run(bin, ["version"])).stdout.trim() === v1,
 );
 tamper = false;
-r = await run(bin, ["upgrade", "--skip-attestation"]);
+r = await run(bin, ["upgrade"], { FAKE_GH_EXIT: "4" });
 check(
-  "upgrade swaps in the new binary",
-  r.status === 0 && (await run(bin, ["version"])).stdout.trim() === v2 && existsSync(`${bin}.old`),
+  "upgrade swaps in the new binary (gh not logged in: attestation skipped, reported)",
+  r.status === 0 && /gh not logged in/.test(out(r)) && (await run(bin, ["version"])).stdout.trim() === v2 && existsSync(`${bin}.old`),
   out(r).split("\n").at(-1),
 );
 r = await run(bin, ["upgrade", "--rollback"]);

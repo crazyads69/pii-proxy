@@ -123,6 +123,33 @@ describe("NER layer", () => {
     expect(nerRedactor("block", 100).redactString("Bảo Ngọc")).rejects.toThrow(/NER unavailable/);
     mode = "ok";
   });
+
+  test("a text redacted while the sidecar was down is retried with NER on the next turn, not served from cache", async () => {
+    const r = nerRedactor("skip", 2000);
+    const long = "Ticket: khách hàng Bảo Ngọc phản ánh lỗi chuyển khoản lúc sáng nay. ".repeat(2);
+    mode = "500";
+    const first = { messages: [{ role: "user", content: long }] };
+    const res1 = await r.redactBody(first);
+    expect(res1.nerError).toBeDefined();
+    expect(first.messages[0].content).toContain("Bảo Ngọc");
+    mode = "ok";
+    const second = { messages: [{ role: "user", content: long }] };
+    await r.redactBody(second);
+    expect(second.messages[0].content).not.toContain("Bảo Ngọc");
+    expect(second.messages[0].content).toMatch(/PII_NAME_[a-z]{8}/);
+  });
+
+  test("an assistant-scope cache entry (no NER) is not reused for the same text in user scope", async () => {
+    mode = "ok";
+    const r = nerRedactor();
+    const long = "Kết quả: đã liên hệ Bảo Ngọc qua email, chờ phản hồi trong ngày hôm nay nhé.";
+    const a = { messages: [{ role: "assistant", content: [{ type: "text", text: long }] }] };
+    await r.redactBody(a);
+    expect((a.messages[0].content as any)[0].text).toContain("Bảo Ngọc");
+    const u = { messages: [{ role: "user", content: long }] };
+    await r.redactBody(u);
+    expect(u.messages[0].content).toMatch(/PII_NAME_[a-z]{8}/);
+  });
 });
 
 // ------------------------------------------------------------ CLI

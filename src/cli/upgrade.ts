@@ -76,7 +76,9 @@ export async function fetchRelease(opts: { version?: string; env?: Env; caPem?: 
 }
 
 async function download(url: string, env: Env, caPem?: string): Promise<Uint8Array> {
-  const opts = fetchOpts(env, caPem);
+  // release assets are public; the API token is not sent to the download host (or its redirect target)
+  const { GITHUB_TOKEN: _a, GH_TOKEN: _b, ...rest } = env;
+  const opts = fetchOpts(rest, caPem);
   (opts.headers as Record<string, string>).accept = "application/octet-stream";
   const r = await fetch(url, { ...opts, redirect: "follow", signal: AbortSignal.timeout(300_000) });
   if (!r.ok) throw new Error(`download ${basename(url)}: HTTP ${r.status}`);
@@ -102,7 +104,7 @@ export interface UpgradeResult {
   from: string;
   to: string;
   path: string;
-  attestation: "verified" | "skipped (gh not installed)" | "skipped";
+  attestation: "verified" | "skipped (gh not installed)" | "skipped (gh not logged in)" | "skipped";
 }
 
 /**
@@ -139,6 +141,10 @@ export async function upgradeBinary(
       if (gh.error) {
         if (opts.requireAttestation) throw new Error("--require-attestation needs the GitHub CLI (gh)");
         attestation = "skipped (gh not installed)";
+      } else if (gh.status === 4) {
+        // exit code 4 = authentication required: gh is installed but not logged in (`gh auth login` / GH_TOKEN)
+        if (opts.requireAttestation) throw new Error("--require-attestation needs an authenticated GitHub CLI (gh auth login)");
+        attestation = "skipped (gh not logged in)";
       } else if (gh.status !== 0) {
         throw new Error(`gh attestation verify failed: ${`${gh.stderr}${gh.stdout}`.trim().split("\n").slice(-2).join(" ")}`);
       } else attestation = "verified";

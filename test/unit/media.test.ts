@@ -94,7 +94,8 @@ describe("walker media items", () => {
       ],
     };
     const { mediaItems, media } = walkRequest(body);
-    expect(media).toEqual({ images: 2, pdfs: 2 });
+    // only inline media counts for media=warn|block: URL/file sources are not in the body the DLP sees
+    expect(media).toEqual({ images: 1, pdfs: 1 });
     expect(mediaItems.map((m) => [m.kind, m.mediaType, m.data])).toEqual([
       ["image", "image/jpeg", "AAAA"],
       ["pdf", "application/pdf", "BBBB"],
@@ -113,9 +114,14 @@ const sidecar = Bun.serve({
     const path = new URL(req.url).pathname;
     calls.push(path);
     if (sidecarDown) return new Response("down", { status: 500 });
-    const body = (await req.json()) as { masks?: { label: string }[] };
-    if (path === "/ocr/image")
+    const body = (await req.json()) as { masks?: { label: string }[]; data?: string };
+    if (path === "/ocr/image") {
+      const data = (body as { data?: string }).data ?? "";
+      // "QU5J…": an animated image whose scanned first frame holds nothing
+      if (data.startsWith("QU5J")) return Response.json({ frames: 3, lines: [line("Hello", "world")] });
+      if (data.startsWith("U1RJ")) return Response.json({ frames: 1, lines: [line("Hello", "world")] });
       return Response.json({ lines: [line("Họ", "và", "tên:", "Trần", "Thị", "Bảo", "Ngọc"), line("SĐT:", "0912345678")] });
+    }
     if (path === "/render/image")
       return Response.json({ data: `REDACTED:${body.masks?.map((m) => m.label).join("|")}`, media_type: "image/png" });
     if (path === "/pdf/words") return Response.json({ pages: [{ lines: [line("CCCD:", "079198012345")] }] });
@@ -185,6 +191,27 @@ describe("media=redact", () => {
     expect(img).toMatch(/PII_PHONE_[a-z]{8}/);
     expect(blocks[3]?.source?.data).toMatch(/^PDF:PII_ID_[a-z]{8}$/);
     expect(calls).toEqual(["/ocr/image", "/render/image", "/pdf/words", "/pdf/redact"]);
+  });
+
+  test("an animated image is re-rendered (other frames dropped) even when its first frame holds nothing", async () => {
+    calls.length = 0;
+    seen.length = 0;
+    const base = proxy("redact");
+    const one = (data: string) =>
+      JSON.stringify({
+        model: "m",
+        messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/gif", data } }] }],
+      });
+    await fetch(`${base}/v1/messages`, { method: "POST", body: one("QU5JTUFURUQ") });
+    expect(calls).toEqual(["/ocr/image", "/render/image"]);
+    expect(JSON.parse(seen[0] as string).messages[0].content[0].source).toEqual({
+      type: "base64",
+      media_type: "image/png",
+      data: "REDACTED:",
+    });
+    calls.length = 0;
+    await fetch(`${base}/v1/messages`, { method: "POST", body: one("U1RJTEw") });
+    expect(calls).toEqual(["/ocr/image"]); // a still image with nothing found is forwarded unchanged
   });
 
   test("the second turn is served from the cache with identical bytes", async () => {

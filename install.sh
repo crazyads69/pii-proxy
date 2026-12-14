@@ -74,7 +74,13 @@ got="$(sha "$tmp/$asset")"
 [ -n "$want" ] && [ "$want" = "$got" ] || die "checksum mismatch for $asset (expected ${want:-none}, got $got)"
 say "sha256 ok"
 if command -v gh >/dev/null 2>&1 && [ "${PII_PROXY_SKIP_ATTESTATION:-0}" != 1 ]; then
-  if gh attestation verify "$tmp/$asset" -R "$REPO" >/dev/null 2>&1; then say "build provenance attestation verified (gh)"
+  rc=0
+  gh attestation verify "$tmp/$asset" -R "$REPO" >/dev/null 2>&1 || rc=$?
+  if [ "$rc" = 0 ]; then say "build provenance attestation verified (gh)"
+  elif [ "$rc" = 4 ]; then
+    # exit code 4: gh is installed but not logged in
+    [ "${PII_PROXY_REQUIRE_ATTESTATION:-0}" != 1 ] || die "PII_PROXY_REQUIRE_ATTESTATION=1 but gh is not logged in (gh auth login)"
+    say "attestation not checked: gh is not logged in (sha256 verified)"
   else die "gh attestation verify failed for $asset (set PII_PROXY_SKIP_ATTESTATION=1 only if you trust the source)"; fi
 elif [ "${PII_PROXY_REQUIRE_ATTESTATION:-0}" = 1 ]; then
   die "PII_PROXY_REQUIRE_ATTESTATION=1 but the GitHub CLI (gh) is not installed"

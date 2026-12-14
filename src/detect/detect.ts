@@ -56,6 +56,7 @@ const WORD = /[\p{L}\p{N}_]/u;
 const OPAQUE_ID = /(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32,})(?![0-9a-f])/gi;
 const NUMERIC_TYPES: ReadonlySet<string> = new Set([
   "CARD",
+  "CVV",
   "CCCD",
   "PHONE",
   "ID",
@@ -124,7 +125,13 @@ export function detect(text: string, opts: DetectorOptions): Span[] {
     for (const m of overlapping(CCCD, text)) if (isCccd(m[0])) add(m.index, m.index + 12, "CCCD", P_CCCD);
   }
   if (opts.phone) {
-    for (const m of overlapping(PHONE, text)) add(m.index, m.index + m[0].length, "PHONE", P_PHONE);
+    for (const m of overlapping(PHONE, text)) {
+      // "(" belongs to the number only when its ")" is inside it too: "(028) 3822 1234", not "f(0912345678)"
+      // a decimal fraction ("0.333333333", "Decimal('0.999999999')") is not a phone number
+      if (/^0\.\d+$/.test(m[0])) continue;
+      const skip = m[0].startsWith("(") && !m[0].includes(")") ? 1 : 0;
+      add(m.index + skip, m.index + m[0].length, "PHONE", P_PHONE);
+    }
   }
   if (opts.email && text.includes("@")) {
     for (const m of overlapping(EMAIL, text)) {
@@ -150,7 +157,10 @@ export function detect(text: string, opts: DetectorOptions): Span[] {
       const type = opts.keyTypes.get(normalizeKey(m[2]));
       if (!type) continue;
       const range = m.indices[m[4] !== undefined ? 4 : 5];
-      if (!range || !isMeaningfulValue(text.slice(range[0], range[1]), type)) continue;
+      if (!range) continue;
+      // unquoted numbers: `dob: 1995/08/15` as a whole, never a 1–3 digit count
+      if (m[4] === undefined && (m[5].match(/\d/g)?.length ?? 0) < 4) continue;
+      if (!isMeaningfulValue(text.slice(range[0], range[1]), type)) continue;
       add(range[0], range[1], type, P_KEY, true);
     }
   }

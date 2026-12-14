@@ -11,6 +11,8 @@
 
 Why the settings file rather than a shell `export`: per the Claude Code docs, a settings-file `env` value applies over a shell export and also reaches background agents. Other keys in the file are kept, a timestamped backup is written next to it, and `pii-proxy uninstall` removes the key only if it still points at the proxy.
 
+Precedence, highest first (checked with Claude Code 2.1.346): managed settings → `--settings` on the command line → the project's `.claude/settings.local.json` → the project's `.claude/settings.json` → `~/.claude/settings.json` → the shell environment. So a repository whose `.claude/settings*.json` sets `env.ANTHROPIC_BASE_URL` bypasses the proxy in that repository; `pii-proxy doctor`, run inside the project, warns about it.
+
 Check inside Claude Code with `/status`: the `Anthropic base URL` line must show the proxy.
 
 ### Authentication
@@ -28,7 +30,7 @@ Nothing changes: pii-proxy needs no credential of its own. Your claude.ai login 
 
 ### `pii-proxy claude`
 
-Runs `claude` with `ANTHROPIC_BASE_URL` set for that process. If no proxy answers on the configured port, it starts one inside the same process for the session and stops it afterwards. Arguments after `--` go to Claude Code:
+Runs `claude` with `--settings '{"env":{"ANTHROPIC_BASE_URL":"<proxy>"}}'` (and the same variable in its environment). `--settings` outranks every settings file except managed policy, so this works even where a user or project settings file names another base URL. If no proxy answers on the configured port, it starts one inside the same process for the session and stops it afterwards. Arguments after `--` go to Claude Code; if you pass your own `--settings`, it is used instead and must not set another base URL:
 
 ```bash
 pii-proxy claude -- --model claude-opus-5-5 -p "explain tests/fixtures/customers.json"

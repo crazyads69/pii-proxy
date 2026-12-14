@@ -106,7 +106,13 @@ export function installService(bin: string): string {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, renderPlist(bin));
     run("launchctl", ["bootout", target()]); // stale registration, if any
-    const boot = run("launchctl", ["bootstrap", `gui/${uid()}`, file]);
+    // bootout returns before launchd has torn the job down; a bootstrap right after it
+    // can fail ("Bootstrap failed: 5: Input/output error"), so retry briefly.
+    let boot = run("launchctl", ["bootstrap", `gui/${uid()}`, file]);
+    for (let i = 0; i < 10 && !boot.ok && !/already/i.test(boot.out); i++) {
+      Bun.sleepSync(500);
+      boot = run("launchctl", ["bootstrap", `gui/${uid()}`, file]);
+    }
     if (!boot.ok && !/already/i.test(boot.out)) throw new Error(`launchctl bootstrap failed: ${boot.out}`);
     run("launchctl", ["enable", target()]);
     run("launchctl", ["kickstart", "-k", target()]);

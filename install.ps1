@@ -27,9 +27,10 @@ try {
   if ($Want -ne $Got) { throw "checksum mismatch for $Asset (expected $Want, got $Got)" }
   Write-Host "> sha256 ok"
   if (Get-Command gh -ErrorAction SilentlyContinue) {
-    gh attestation verify (Join-Path $Tmp $Asset) -R $Repo | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "gh attestation verify failed" }
-    Write-Host "> build provenance attestation verified (gh)"
+    gh attestation verify (Join-Path $Tmp $Asset) -R $Repo 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 4) { Write-Host "> attestation not checked: gh is not logged in (sha256 verified)" }
+    elseif ($LASTEXITCODE -ne 0) { throw "gh attestation verify failed" }
+    else { Write-Host "> build provenance attestation verified (gh)" }
   }
   New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
   Move-Item -Force (Join-Path $Tmp $Asset) (Join-Path $BinDir "pii-proxy.exe")

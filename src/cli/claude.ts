@@ -75,8 +75,14 @@ export function unconfigureClaude(url: string, env: Env = process.env): ClaudeCh
 }
 
 export function claudeBaseUrl(env: Env = process.env): string | undefined {
+  return claudeBaseUrlIn(claudeSettingsPath(env));
+}
+
+/** env.ANTHROPIC_BASE_URL in one Claude Code settings file, if any. */
+export function claudeBaseUrlIn(file: string): string | undefined {
   try {
-    return readJson(claudeSettingsPath(env)).env?.ANTHROPIC_BASE_URL;
+    const v = readJson(file).env?.ANTHROPIC_BASE_URL;
+    return typeof v === "string" ? v : undefined;
   } catch {
     return undefined;
   }
@@ -142,7 +148,13 @@ export async function runClaude(args: string[], configPath?: string): Promise<nu
     const p = startProxy({ ...cfg, log: process.env.PII_PROXY_LOG === "debug" ? "debug" : "quiet" });
     stop = () => p.stop(2000);
   }
-  const child = spawn("claude", args, { stdio: "inherit", env: { ...process.env, ANTHROPIC_BASE_URL: url } });
+  // A settings-file env value beats a shell export (user, project and local settings
+  // alike), so the variable alone would be ignored if any settings file names another
+  // base URL. --settings outranks every settings file except managed policy.
+  const own = args.includes("--settings") || args.some((a) => a.startsWith("--settings="));
+  if (own) console.error("pii-proxy: --settings given; make sure it does not set env.ANTHROPIC_BASE_URL elsewhere");
+  const claudeArgs = own ? args : ["--settings", JSON.stringify({ env: { ANTHROPIC_BASE_URL: url } }), ...args];
+  const child = spawn("claude", claudeArgs, { stdio: "inherit", env: { ...process.env, ANTHROPIC_BASE_URL: url } });
   const code = await new Promise<number>((resolve) => {
     child.on("exit", (c, sig) => resolve(c ?? (sig ? 128 : 1)));
     child.on("error", (e) => {

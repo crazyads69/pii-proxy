@@ -221,3 +221,54 @@ describe("tables: cells under a PII column header", () => {
     expect(found("| Họ tên | x |\n|---|---|\n| Vo Van Vy | 1 |\n\nAfter | the | table")).toEqual(["NAME:Vo Van Vy"]);
   });
 });
+
+describe("review fixes (v0.6.1)", () => {
+  const cases: [string, string][] = [
+    ["Văn phòng: (028) 3822 1234", "Văn phòng: PII_PHONE_"],
+    ["Hotline (+84) 912 345 678.", "Hotline PII_PHONE_"],
+    ["Tel: (84-28) 3822 1234", "Tel: PII_PHONE_"],
+    ["Call +84 (0) 912 345 678", "Call PII_PHONE_"],
+    ["Fax (0243) 123 4567", "Fax PII_PHONE_"],
+    ["CVV: 123, CVC 4567", "CVV: PII_CVV_"],
+    ["mã CVV2 321", "mã CVV2 PII_CVV_"],
+    ["STK 1903-6655-1234-01", "STK PII_ACCOUNT_"],
+    ["account no. 0071 0012 3456", "account no. PII_ACCOUNT_"],
+    ["DOB: 1995/08/15", "DOB: PII_DOB_"],
+    ["phone: 0912.345.678", "phone: PII_PHONE_"],
+  ];
+  for (const [input, prefix] of cases)
+    test(input, async () => {
+      const out = await redact(setup().redactor, input);
+      expect(out.startsWith(prefix)).toBe(true);
+      // nothing of the value is left behind
+      expect(out.slice(prefix.length + 8)).not.toMatch(/\d{2}/);
+    });
+
+  for (const keep of [
+    "f(0, 2834567890)",
+    "const cvvLength = 3; maxCvv = 9999",
+    "CVV 123 hết hạn 12/2028",
+    "stk 12 34",
+    "age: 33, retries: 120",
+    "STK 1903-6655-1234-01 ngày 2024-12-14",
+  ])
+    test(`partly or fully kept: ${keep}`, async () => {
+      const out = await redact(setup().redactor, keep);
+      for (const kept of ["f(0, 2834567890)", "cvvLength = 3", "12/2028", "12 34", "33", "120", "2024-12-14"])
+        if (keep.includes(kept)) expect(out).toContain(kept);
+    });
+
+  test("an opening parenthesis without its closing one stays outside the phone token", async () => {
+    expect(await redact(setup().redactor, "x(0912345678)y")).toMatch(/^x\(PII_PHONE_[a-z]{8}\)y$/);
+  });
+});
+
+describe("decimals are not phone numbers", () => {
+  for (const keep of ["0.333333333", "Decimal('0.999999999')", "slope=3.02447542484"])
+    test(keep, async () => {
+      expect(await redact(setup().redactor, keep)).toBe(keep);
+    });
+  test("a CSV comma still precedes a phone number", async () => {
+    expect(await redact(setup().redactor, "1,0912345678")).toMatch(/^1,PII_PHONE_[a-z]{8}$/);
+  });
+});

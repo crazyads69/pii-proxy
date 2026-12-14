@@ -244,7 +244,11 @@ export function resolveConfig(fc: FileConfig, env: Env = {}): Config {
   const sidecarUrl = `http://127.0.0.1:${sidecarPort}`;
   const nerUrl = env.PII_PROXY_NER_URL ?? n.url ?? sidecarUrl;
   const nerOn = env.PII_PROXY_NER_URL ? true : (n.enabled ?? false);
-  const port = Number(env.PII_PROXY_PORT ?? env.PORT ?? fc.port ?? 8788);
+  // not the generic PORT: shells for web development often export it (PORT=3000), and the
+  // service (which does not see the shell) would then listen elsewhere than `setup` configured
+  const upstream = (env.PII_PROXY_UPSTREAM ?? fc.upstream ?? "https://api.anthropic.com").replace(/\/+$/, "");
+  if (!/^https?:\/\/[^/\s]/.test(upstream)) throw new ConfigError(`upstream must be an http(s) URL: ${upstream}`);
+  const port = Number(env.PII_PROXY_PORT ?? fc.port ?? 8788);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new ConfigError(`invalid port: ${port}`);
   const guard = (env.PII_PROXY_GUARD ?? fc.guard ?? "warn") as GuardMode;
   if (!["off", "warn", "block"].includes(guard)) throw new ConfigError(`guard must be off|warn|block, got ${guard}`);
@@ -270,7 +274,7 @@ export function resolveConfig(fc: FileConfig, env: Env = {}): Config {
   return {
     host: env.PII_PROXY_HOST ?? fc.host ?? "127.0.0.1",
     port,
-    upstream: (env.PII_PROXY_UPSTREAM ?? fc.upstream ?? "https://api.anthropic.com").replace(/\/+$/, ""),
+    upstream,
     caPem: caFile && existsSync(caFile) ? readFileSync(caFile, "utf8") : undefined,
     keyFile: env.PII_PROXY_KEY_FILE ?? fc.keyFile ?? paths(env).key,
     detectors,

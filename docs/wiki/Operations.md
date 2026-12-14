@@ -74,7 +74,7 @@ pii-proxy upgrade --rollback    # back to the previous binary
 An upgrade:
 
 1. downloads the asset for your OS/CPU and `SHA256SUMS`, verifies the checksum;
-2. verifies the build provenance attestation with `gh` when it is installed (`--require-attestation` makes `gh` mandatory, `--skip-attestation` skips it);
+2. verifies the build provenance attestation with `gh` when it is installed and logged in (`--require-attestation` makes it mandatory, `--skip-attestation` skips it); with `gh` not logged in it reports `attestation skipped (gh not logged in)`;
 3. ad-hoc signs on macOS and runs the new binary once (`version`) before switching;
 4. swaps atomically, keeping `pii-proxy.old`;
 5. lets the new binary refresh the sidecar files (and re-runs pip only if its requirements changed);

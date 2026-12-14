@@ -136,7 +136,9 @@ async function upgrade(a: Args, config?: string) {
   try {
     caPem = loadConfig(process.env, config).caPem;
   } catch {}
-  const rel = await fetchRelease({ version: str(a.flags.version), caPem: caPem ?? readCa(process.env.PII_PROXY_CA_FILE) });
+  // same CA for the API call and the downloads (TLS inspection)
+  caPem ??= readCa(process.env.PII_PROXY_CA_FILE ?? process.env.NODE_EXTRA_CA_CERTS);
+  const rel = await fetchRelease({ version: str(a.flags.version), caPem });
   const newer = compareVersions(rel.version, pkg.version) > 0;
   if (a.flags.check) {
     console.log(newer ? `${pkg.version} → ${rel.version} available: ${rel.url}` : `up to date (${pkg.version}, latest ${rel.version})`);

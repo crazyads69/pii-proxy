@@ -1,8 +1,9 @@
 import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { rootCertificates } from "node:tls";
 import pkg from "../../package.json" with { type: "json" };
 import { type Config, loadConfig } from "../config";
-import { claudeBaseUrl, claudeSettingsPath, claudeVersion, managedPolicy, proxyUrl } from "./claude";
+import { claudeBaseUrl, claudeBaseUrlIn, claudeSettingsPath, claudeVersion, managedPolicy, proxyUrl } from "./claude";
 import { paths } from "./paths";
 import { serviceBinary, serviceControl, serviceInstalled } from "./service";
 import { sidecarFilesCurrent, sidecarInstalled, tesseractHint, tesseractLangs } from "./sidecar";
@@ -149,13 +150,26 @@ export async function doctor(opts: { configPath?: string; offline?: boolean } = 
       fix: "pii-proxy setup --claude-only   (or run Claude via `pii-proxy claude`)",
     });
   }
-  if (process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_BASE_URL !== want) {
+  // a settings-file env value beats a shell export, so the shell only matters without one
+  if (!inSettings && process.env.ANTHROPIC_BASE_URL && process.env.ANTHROPIC_BASE_URL !== want) {
     out.push({
       level: "warn",
       name: "shell ANTHROPIC_BASE_URL",
       detail: process.env.ANTHROPIC_BASE_URL,
       fix: "unset it or point it at the proxy",
     });
+  }
+  // project and local settings outrank the user settings file in this directory
+  for (const f of [join(process.cwd(), ".claude", "settings.json"), join(process.cwd(), ".claude", "settings.local.json")]) {
+    const v = claudeBaseUrlIn(f);
+    if (v && v !== want) {
+      out.push({
+        level: "warn",
+        name: "project settings",
+        detail: `${f} sets ANTHROPIC_BASE_URL=${v}, which overrides your user settings in this project`,
+        fix: "remove it there, or run Claude via `pii-proxy claude` (its --settings wins over project settings)",
+      });
+    }
   }
   const policy = managedPolicy();
   if (policy.allowedProviders && !policy.allowedProviders.includes("customEndpoint")) {

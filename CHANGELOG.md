@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.6.0] - 2026-12-13
 ### Fixed
+- `pii-proxy claude` passes the proxy URL with `--settings`, so it also works where a user or project settings file names another base URL (a settings-file value beats the environment variable).
+- `pii-proxy doctor` warns when the current project's `.claude/settings*.json` overrides the base URL.
+- `dob: 1995/08/15`, `phone: 0912.345.678`: unquoted key values with separators are redacted whole (only the first number group was).
+- Phone numbers written with parentheses: `(028) 3822 1234`, `(+84) 912 345 678`, `+84 (0) 912 345 678`.
+- Card verification codes after their label (`CVV: 123`, `mã CVV2 321`) and grouped account numbers after theirs (`STK 1903-6655-1234-01`).
+- A text redacted while the NER sidecar was failing is no longer cached without NER; it is retried on the next turn. A cache entry made without NER (assistant scope) is not reused where NER applies.
+- Animated GIF/WebP: only the first frame is scanned, so the image is always re-rendered as that frame; unscanned frames are no longer forwarded.
+- `media: warn|block` count only inline images/PDFs; URL/file sources are not in the body.
+- Installer and `upgrade`: `gh` installed but not logged in (exit code 4) no longer fails the install; the attestation check is reported as skipped (refused with `--require-attestation`). Release downloads no longer send `GITHUB_TOKEN` to the download host.
+- The generic `PORT` environment variable no longer changes the proxy port (only `PII_PROXY_PORT`); `PII_PROXY_UPSTREAM` is validated.
+- macOS service install retries `launchctl bootstrap` right after `bootout`.
 - A token followed by a JSON escape (`PII_SECRET_…\nNEXT=`) is no longer re-detected as a secret when serialized bodies are scanned.
 
 ### Added

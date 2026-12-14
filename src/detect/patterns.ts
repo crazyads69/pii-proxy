@@ -18,9 +18,11 @@ export const CCCD = /(?<![\d.])\d{12}(?!\d)/g;
  * (03x, 05x, 07x, 08x, 09x) and 7 digits, or a landline 02x and 8 digits.
  * Groups may be separated by single spaces, dots or dashes. "+84" is accepted
  * right after a digit ("…345+84 987…"), bare "84"/"0" prefixes are not.
+ * Written forms with parentheses are included: "(028) 3822 1234",
+ * "(+84) 912 345 678", "(84-28) 3822 1234", "+84 (0) 912 345 678".
  */
 export const PHONE =
-  /(?:(?<!\+)\+84|(?<![\d+])(?:84|0))[ .-]?(?:(?:3[2-9]|5[25689]|7[06-9]|8[1-9]|9\d)(?:[ .-]?\d){7}|2\d(?:[ .-]?\d){8})(?!\d)/g;
+  /(?:(?<![+(])\(?\+84|(?<![\d+(]|\d\.)\(?(?:84|0))(?:[ .-]?\(0\))?\)?[ .-]?(?:(?:3[2-9]|5[25689]|7[06-9]|8[1-9]|9\d)(?:\)?[ .-]?\d){7}|2\d(?:\)?[ .-]?\d){8})(?!\d)/g;
 
 /** Capture group 1 is the TLD (used to reject asset names like logo@2x.png). */
 export const EMAIL = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,24})(?![A-Za-z0-9-])/g;
@@ -55,11 +57,12 @@ export const FILE_EXTENSION_TLDS: ReadonlySet<string> = new Set([
  * `key = "value"`, `key: 'value'`, `"key": "value"`, `` key=`value` `` or
  * `"key": 12345678` / `"lat": 10.7769`. An unquoted key must not continue an
  * identifier (`thumbnail:` is not `mail:`). Groups: 2 = key, 4 = quoted value,
- * 5 = numeric value (≥4 integer digits, or a decimal with ≥4 fraction digits).
+ * 5 = unquoted number, including separated forms (`1995/08/15`, `0912.345.678`);
+ * the caller keeps it only with ≥4 digits.
  * The "d" flag provides group offsets.
  */
 export const KEY_VALUE =
-  /(?:(["'])|(?<![A-Za-z0-9_$-]))([A-Za-z_][A-Za-z0-9_-]{1,48})\1[ \t]*[:=][ \t]*(?:(["'`])((?:\\.|(?!\3)[^\\\r\n])*)\3|(-?\d{4,}(?:\.\d+)?|-?\d{1,3}\.\d{4,}))/dg;
+  /(?:(["'])|(?<![A-Za-z0-9_$-]))([A-Za-z_][A-Za-z0-9_-]{1,48})\1[ \t]*[:=][ \t]*(?:(["'`])((?:\\.|(?!\3)[^\\\r\n])*)\3|(-?\d+(?:[./-]\d+)*))/dg;
 
 // ---------------------------------------------------------------- names
 
@@ -225,9 +228,23 @@ export const CONTEXT_RULES: readonly ContextRule[] = [
     ),
   },
   {
+    // grouped account numbers ("STK 1903-6655-1234-01", "account no. 0071 0012 3456"): only right after the label
+    type: "ACCOUNT",
+    value: /(?<![\d.-])(?=\d(?:[ .-]?\d){5})\d{2,6}(?:[ .-]\d{2,6}){1,5}(?![\d]|[.-]\d)/g,
+    context:
+      /(?:\bstk|số tài khoản|so tai khoan|tài khoản số|tai khoan so|số tk|account ?(?:no|number|#)|acc(?:ount)? ?no)\.?[^\p{L}\p{N}\n]{0,4}(?:là|la|is)?[^\p{L}\p{N}\n]{0,3}$/iu,
+  },
+  {
     type: "PLATE",
     value: /(?<![A-Za-z0-9])\d{2}-?[A-Z]{1,2}\d?[ -]?\d{4,5}(?![A-Za-z0-9])/g,
     context: ctx("biển số|bien so|\\bbks\\b|\\bbsx\\b|licen[cs]e plate|\\bplate"),
+  },
+  {
+    // card verification code: only right after its label ("CVV: 123", "mã CVV2 321"), never a free 3-digit number
+    type: "CVV",
+    value: /(?<!\d|\d[.,/])\d{3,4}(?!\d|[.,/]\d)/g,
+    context:
+      /(?:\bcvv2?|\bcvc2?|\bcsc|security code|card verification|mã bảo mật|ma bao mat)\b[^\p{L}\p{N}\n]{0,4}(?:số|so|là|la|is)?[^\p{L}\p{N}\n]{0,3}$/iu,
   },
   {
     type: "DOB",

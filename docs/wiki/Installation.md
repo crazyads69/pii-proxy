@@ -18,7 +18,7 @@ What it does:
 
 1. Picks the right build (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, and `-musl` variants on Alpine; native arm64 under Rosetta).
 2. Downloads it and `SHA256SUMS` from the latest GitHub release and **verifies the checksum**.
-3. If the GitHub CLI (`gh`) is installed, **verifies the build provenance attestation** (`gh attestation verify`) and refuses a binary that fails it.
+3. If the GitHub CLI (`gh`) is installed and logged in, **verifies the build provenance attestation** (`gh attestation verify`) and refuses a binary that fails it. `gh attestation verify` needs a login (exit code 4 otherwise); with `gh` installed but not logged in, the installer says so and relies on the checksum, unless `PII_PROXY_REQUIRE_ATTESTATION=1`.
 4. On macOS, ad-hoc signs it (Apple silicon only runs signed code). Downloads made with `curl` are not quarantined, so Gatekeeper does not prompt.
 5. Installs it to `~/.local/bin/pii-proxy` and runs [`pii-proxy setup`](#what-setup-does).
 

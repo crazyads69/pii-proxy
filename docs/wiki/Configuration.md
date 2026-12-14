@@ -61,11 +61,11 @@ After editing, restart: `pii-proxy service restart`.
 |---|---|---|
 | `detectors.card` | on | Payment cards (IIN + Luhn, NAPAS 9704), any separators |
 | `detectors.cccd` | on | 12-digit CCCD with a valid province code |
-| `detectors.phone` | on | Vietnamese mobile and landline, `0` / `84` / `+84` |
+| `detectors.phone` | on | Vietnamese mobile and landline, `0` / `84` / `+84`, also written with parentheses: `(028) 3822 1234`, `(+84) 912 345 678`, `+84 (0) 912 …` |
 | `detectors.email` | on | E-mail (allowlisted domains and `logo@2x.png`-style file names excluded) |
 | `detectors.name` | on | Vietnamese names (surname list, NFC/NFD, UPPER CASE) |
 | `detectors.keys` | on | Values of PII-named keys in JSON/JS/YAML/kwargs (~150 Vietnamese/English names) |
-| `detectors.context` | on | CMND, passport, GPLX, BHXH, MST, STK, plates, DOB when a label is within 48 characters |
+| `detectors.context` | on | CMND, passport, GPLX, BHXH, MST, STK, plates, DOB when a label is within 48 characters; grouped account numbers (`STK 1903-6655-1234-01`) and card codes (`CVV: 123`) only right after their label |
 | `detectors.labels` | on | `Label: value` lines and PII table columns (`Họ tên`, `SĐT`, `Địa chỉ`, …) |
 | `detectors.vehicleAndInsurance` | on | Plates (`51F-123.45`), 15-character BHYT |
 | `detectors.location` | on | `lat, lng` inside Vietnam |

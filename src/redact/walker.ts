@@ -18,7 +18,7 @@ export interface WalkResult {
    * unknown blocks). The guard scans it so a leak there is at least reported.
    */
   untouched: string[];
-  /** Binary media forwarded unscanned: base64/URL/file images and PDFs. */
+  /** Inline (base64) images and PDFs, i.e. media whose bytes are in the body the DLP sees. URL/file sources are not counted. */
   media: { images: number; pdfs: number };
   /** Inline (base64) media, which is what the DLP sees in the body. */
   mediaItems: MediaItem[];
@@ -58,6 +58,8 @@ export function walkRequest(body: unknown): WalkResult {
   if (!isObject(body)) return { slots, untouched, media, mediaItems };
   const inline = (kind: MediaItem["kind"], src: unknown, block: unknown, siblings: unknown[] | undefined) => {
     if (!isObject(src) || src.type !== "base64" || typeof src.data !== "string") return;
+    if (kind === "pdf") media.pdfs++;
+    else media.images++;
     mediaItems.push({
       annotate: (text) => {
         if (!siblings) return;
@@ -100,7 +102,6 @@ export function walkRequest(body: unknown): WalkResult {
     switch (b.type) {
       case "image":
         // Pixels cannot be redacted here; the DLP may OCR them.
-        media.images++;
         inline("image", b.source, b, siblings);
         return;
       case "text":
@@ -118,7 +119,6 @@ export function walkRequest(body: unknown): WalkResult {
         const src = b.source;
         if (isObject(src) && src.type === "text") field(src, "data", scope);
         else if (isObject(src) && src.type !== "content") {
-          media.pdfs++;
           inline("pdf", src, b, siblings);
         } else if (isObject(src) && src.type === "content" && Array.isArray(src.content)) for (const c of src.content) block(c, scope);
         field(b, "context", scope);

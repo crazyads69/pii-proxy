@@ -20,7 +20,7 @@ NER (sidecar) ┘
 | **Keys** | The value of a key whose *name* means PII, in JSON, JS objects, YAML, Python kwargs and `tool_use` input | `"fullName": "Vo Van Vy"` → name redacted even without diacritics |
 | **Labels** | `Label: value` in Vietnamese/English prose and forms | `Họ và tên: Trần Thị Bảo Ngọc`, `Địa chỉ: 12 Lê Lợi, Q.1` |
 | **Tables** | Cells under a PII column header in markdown tables, `psql`/`mysql` output and OCR'd screenshots | `\| Họ tên \| SĐT \|` → every cell in those columns |
-| **Context** | A number near a label word (48 characters) | `STK 190366551234`, `MST 0312345678`, `CMND 123456789` |
+| **Context** | A number near a label word (48 characters); grouped account numbers and CVV/CVC only right after the label | `STK 190366551234`, `STK 1903-6655-1234-01`, `MST 0312345678`, `CMND 123456789`, `CVV: 123` |
 | **Names** | Vietnamese surname list + Title Case words, NFC and NFD, UPPER CASE, ASCII forms | `NGUYỄN VĂN AN`, `Nguyen Van An` |
 | **Secrets** | Provider formats, URL/header credentials, secret assignments | see [Secrets and API Keys](Secrets-and-API-Keys) |
 | **Custom** | Your `customPatterns` | `EMP-004211` |

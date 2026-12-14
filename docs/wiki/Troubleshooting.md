@@ -15,6 +15,8 @@ Start with `pii-proxy doctor` — every failing check prints its fix.
 | `400 … in fields that cannot be redacted` | `guard: block` found PII in tool definitions | fix the MCP server's tool description or set `guard: warn` |
 | Prompt cache misses every turn | `hmac.key` changes (e.g. `PII_PROXY_HOME` differs between runs) | keep one key; check `pii-proxy config show` |
 | Tokens (`PII_…`) appear in files Claude wrote | `restore.toolInput: false`, or `mask` action | default config restores |
+| `attestation skipped (gh not logged in)` | `gh attestation verify` needs a GitHub login | `gh auth login` (or `GH_TOKEN`), then upgrade again if you want the check |
+| Blocked only in one repository; `/status` there shows another base URL | that repository's `.claude/settings.json` or `.claude/settings.local.json` sets `env.ANTHROPIC_BASE_URL` (it outranks your user settings) | remove it there, or use `pii-proxy claude`; `pii-proxy doctor` run in the repository reports it |
 | `pii-proxy upgrade`: `gh attestation verify failed` | release not attested yet, or `gh` cannot reach Sigstore (proxy/firewall) | check the release page; `--skip-attestation` only if you trust the source |
 | `upgrade`: `installed with Homebrew` | binary is managed by brew | `brew upgrade pii-proxy` |
 | macOS: `killed: 9` when running the binary | unsigned binary on Apple silicon | `codesign --force --sign - ~/.local/bin/pii-proxy` (installer/upgrader do this) |

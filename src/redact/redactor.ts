@@ -41,6 +41,8 @@ interface CacheEntry {
   /** NER spans for the input (so the entry can be recomputed without NER). */
   extra: Span[];
   blocked: string[];
+  /** Whether NER spans are part of `out` (false when NER does not apply or failed). */
+  ner: boolean;
 }
 
 interface Work {
@@ -50,6 +52,10 @@ interface Work {
   gen: number;
   extra: Span[];
   blocked: string[];
+  /** NER applies to this slot (scope and length). */
+  wantNer: boolean;
+  /** NER spans were obtained for `input`. */
+  ner: boolean;
   /** Replacements made when `out` was computed in this request (undefined for cache hits). */
   counts?: Counts;
 }
@@ -111,8 +117,20 @@ export class Redactor {
         this.assign(slot, this.text.tokenizeValue(keyType, input, ctx), result);
         continue;
       }
-      const hit = input.length >= CACHE_MIN_LENGTH ? this.cache.get(input) : undefined;
-      const w: Work = { slot, input, out: hit?.out ?? "", gen: hit?.stickyGen ?? -1, extra: hit?.extra ?? [], blocked: hit?.blocked ?? [] };
+      const wantNer = this.wantsNer(slot.scope, input);
+      // an entry made without NER (other scope, or the sidecar failed) is not reused where NER applies, and vice versa
+      const cached = input.length >= CACHE_MIN_LENGTH ? this.cache.get(input) : undefined;
+      const hit = cached && cached.ner === wantNer ? cached : undefined;
+      const w: Work = {
+        slot,
+        input,
+        out: hit?.out ?? "",
+        gen: hit?.stickyGen ?? -1,
+        extra: hit?.extra ?? [],
+        blocked: hit?.blocked ?? [],
+        wantNer,
+        ner: hit?.ner ?? false,
+      };
       if (hit) result.cacheHits++;
       else misses.push(w);
       work.push(w);
@@ -123,7 +141,9 @@ export class Redactor {
 
     // 3) detectors (+ sticky values known when the request arrived)
     for (const w of misses) {
-      w.extra = nerSpans.get(w.input) ?? [];
+      const spans = w.wantNer ? nerSpans.get(w.input) : undefined;
+      w.extra = spans ?? [];
+      w.ner = spans !== undefined;
       this.compute(w, matcherAtStart, genAtStart);
     }
 
@@ -152,7 +172,7 @@ export class Redactor {
       for (const [label, n] of Object.entries(w.counts ?? {})) result.counts[label] = (result.counts[label] ?? 0) + n;
       for (const b of w.blocked) blocked.add(b);
       if (w.input.length >= CACHE_MIN_LENGTH) {
-        this.cache.set(w.input, { out: w.out, stickyGen: w.gen, extra: w.extra, blocked: w.blocked });
+        this.cache.set(w.input, { out: w.out, stickyGen: w.gen, extra: w.extra, blocked: w.blocked, ner: w.ner });
       }
     }
     result.blocked = [...blocked];
@@ -174,13 +194,17 @@ export class Redactor {
     }
   }
 
+  private wantsNer(scope: Scope, text: string): boolean {
+    const ner = this.opts.ner;
+    return Boolean(ner?.scopes.has(scope) && ner.client.accepts(text));
+  }
+
+  /** NER spans per text; texts missing from the map got none (NER off, or the sidecar failed). */
   private async runNer(pending: Work[], result: RedactResult): Promise<Map<string, Span[]>> {
     const spans = new Map<string, Span[]>();
     const ner = this.opts.ner;
     if (!ner) return spans;
-    const texts = [...new Set(pending.filter((p) => ner.scopes.has(p.slot.scope)).map((p) => p.input))].filter((t) =>
-      ner.client.accepts(t),
-    );
+    const texts = [...new Set(pending.filter((p) => p.wantNer).map((p) => p.input))];
     if (texts.length === 0) return spans;
     result.nerCalls++;
     try {

@@ -82,11 +82,13 @@ export class MediaRedactor {
   }
 
   private async image(item: MediaItem): Promise<CacheEntry> {
-    const ocr = await this.call<{ lines: OcrLine[] }>("/ocr/image", { data: item.data, media_type: item.mediaType });
+    const ocr = await this.call<{ lines: OcrLine[]; frames?: number }>("/ocr/image", { data: item.data, media_type: item.mediaType });
     const ctx: RedactContext = { counts: {}, blocked: new Set() };
     const masks = await this.masksFor(ocr.lines, ctx);
     const blocked = [...ctx.blocked];
-    if (!masks.length) return { data: item.data, mediaType: item.mediaType, labels: [], counts: ctx.counts, blocked };
+    // an animated image is always re-rendered: only its first frame was scanned, the rest are dropped
+    if (!masks.length && !((ocr.frames ?? 1) > 1))
+      return { data: item.data, mediaType: item.mediaType, labels: [], counts: ctx.counts, blocked };
     const out = await this.call<{ data: string; media_type: string }>("/render/image", {
       data: item.data,
       media_type: item.mediaType,

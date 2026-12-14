@@ -102,6 +102,14 @@ describe("config", () => {
     expect(c.media).toBe("redact");
     expect(c.ner?.url).toBe("http://127.0.0.1:8790");
   });
+  test("the generic PORT variable (web dev shells) does not move the proxy; PII_PROXY_PORT does", () => {
+    expect(resolveConfig({}, { PORT: "3000" }).port).toBe(8788);
+    expect(resolveConfig({}, { PORT: "3000", PII_PROXY_PORT: "9000" }).port).toBe(9000);
+  });
+  test("an upstream from the environment is validated like one from the file", () => {
+    expect(() => resolveConfig({}, { PII_PROXY_UPSTREAM: "api.anthropic.com" })).toThrow(/upstream must be an http/);
+    expect(resolveConfig({}, { PII_PROXY_UPSTREAM: "http://127.0.0.1:8787/" }).upstream).toBe("http://127.0.0.1:8787");
+  });
   test("sidecar autostart: on for an installed sidecar, off when ocr.url/ner.url point elsewhere", () => {
     const home = mkdtempSync(join(tmpdir(), "pii-home-"));
     mkdirSync(join(home, "venv", "bin"), { recursive: true });

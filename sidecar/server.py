@@ -358,7 +358,10 @@ def ocr_lines(im):
 
 def ocr_image(req):
     im = decode_image(req["data"])
-    return {"width": im.width, "height": im.height, "lines": ocr_lines(im)}
+    # Animated GIF/WebP: only the first frame is OCR'd; the caller re-encodes it alone
+    # (render drops the other frames), so unscanned frames are never forwarded.
+    frames = getattr(im, "n_frames", 1)
+    return {"width": im.width, "height": im.height, "frames": frames, "lines": ocr_lines(im)}
 
 
 _FONT_CACHE: dict[int, object] = {}
